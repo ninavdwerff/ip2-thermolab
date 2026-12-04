@@ -35,9 +35,11 @@ from matplotlib.animation import FuncAnimation
 
 BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
 N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.3                   # Straal van moleculen
+V_0 = 1 * 400                  # Startsnelheid van deeltjes
+RADIUS = 0.3 # Straal van moleculen
+RV = 10**-9
 DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+MV = 4.8e-26
 ```
 
 <!-- #region tags=[] -->
@@ -59,7 +61,7 @@ class ParticleClass:
             
     @property
     def momentum(self):
-        return self.m * self.v
+        return self.m *MV * self.v
     
     @property
     def kin_energy(self):
@@ -242,20 +244,23 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 
 particles = []
 temperatures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
-temp = []
+DT_sim = DT*RV
+times = np.linspace(1, 100, 100) * DT_sim
+
 create_particles(particles)
 x = []
 for i in range(100):
     take_time_step(particles)
-    x.append(DT*i)
-    temp.append(temperature(particles))
+    # vastleggen van temperatuur per tijdstap
+    temperatures[i] = temperature(particles)
     ### YOUR CODE HERE ###
 
 plt.figure()
-plt.xlabel('Time [s]')
-plt.ylabel('Temperature [K]')
-plt.plot(x,temp, 'k-') 
+plt.xlabel('Time ($s$)')
+plt.ylabel('Temperature ($K$)')
+# plotten van tijd tegen temperatuur
+plt.plot(times,temperatures)
+### YOUR CODE HERE ###
 plt.show()
 ```
 
@@ -266,6 +271,21 @@ plt.show()
 De assen moeten natuurlijk ook eenheden hebben.
 In een vorige module heb je de vermenigvuldigingsfactoren en eenheden bij de constanten van deze simulatie bepaald.
 - Breid de berekening uit, zodat de eenheden kloppen bij het model dat we probeerden weer te geven.
+```
+
+```{solution}ex-druktemp-3
+:label: sol-druktemp-3
+
+Als we de eenheden controleren, krijgen we dat: 
+- m is in kg
+- v is in m/s, gekwadrateerd dus m^2 /s^2 
+- f heeft geen dimensie
+- k is in J/K 
+Hieruit volgt dat mv^2 gelijk is aan energie in Joule, dus dan krijgen we J/(J/K), wat gelijk is aan K. Dus het klopt.\
+V is 400 m/s dus vermenigvuldigingsfactor 400.\
+m is 4.8 * 10**-26 kg, dus dat is ook weer de vermenigvuldigingsfactor.\
+Ook de radius moet vermenigvuldigd worden. De omrekenfactor van is in nanometers, dus 10^-9.
+
 ```
 <!-- #endregion -->
 
@@ -329,7 +349,7 @@ def handle_walls(particles):
     for p in particles:
         left_right_collision(p)
         top_down_collision(p)
-    pressure = (impulse_outward) / (4 * BOX_SIZE_0 * DT)  # omtrek volume is oppervlak (2D sim)
+    pressure = (impulse_outward) / (4 * BOX_SIZE_0* RV * DT *RV)  # omtrek volume is oppervlak (2D sim)
 
 ```
 
@@ -349,7 +369,7 @@ Wat zou je als verklaring hiervoor geven?
 particles = []
 create_particles(particles)
 pressures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+times = np.linspace(1, 100, 100)*DT*RV
 
 for i in range(100):
     take_time_step(particles)
@@ -357,8 +377,8 @@ for i in range(100):
     
 
 plt.figure()
-plt.xlabel('Time [step]')
-plt.ylabel('Pressure [a.u.]')
+plt.xlabel('Time [$s$]')
+plt.ylabel('Pressure [$Pa$]')
 
 plt.plot(times, pressures, '-r')
 
@@ -383,24 +403,20 @@ Zet je initiële waarden weer terug.
 <!-- #endregion -->
 
 ```python tags=[]
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 400                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.03                   # Straal van moleculen
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+### YOUR CODE HERE ###
+#400 DEELTJES
 particles = []
-create_particles(particles)
 pressures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+times = np.linspace(1, 100, 100)*DT*RV
 
+create_particles(particles)
 for i in range(100):
     take_time_step(particles)
-    pressures[i] = pressure
-    
+    pressures[i]=pressure
 
 plt.figure()
-plt.xlabel('Time [step]')
-plt.ylabel('Pressure [a.u.]')
+plt.xlabel('Time [$s$]')
+plt.ylabel('Pressure [$Pa$]')
 
 plt.plot(times, pressures, '-r')
 
@@ -436,7 +452,7 @@ def handle_walls(particles):
         left_right_collision(p)
         top_down_collision(p)    
     alpha = 0.1
-    pressure = alpha * impulse_outward / (4 * BOX_SIZE_0 * DT) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
+    pressure = alpha * impulse_outward / (4 * BOX_SIZE_0*RV * DT*RV) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
 ```
 
 ```{exercise}
@@ -452,10 +468,18 @@ times = np.linspace(1, N_steps, N_steps)
 
 create_particles(particles)
 
-for i in range(2000):
+### YOUR CODE HERE ###
+for i in range(500):
     take_time_step(particles)
-    pressures[i] = pressure
-    
+    pressures[i]=pressure
+
+plt.figure()
+plt.xlabel('Time [$s$]')
+plt.ylabel('Pressure [$Pa$]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -475,7 +499,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 ```
 
 ```{solution} ex-druktemp-7
-Alle waardes die we hebben gebruikt zijn bedacht en nergens op gebazeert. Het zijn veertig deeltjes in een van 10 bij 10 met een gewicht van 1. Deze waardes slaan zijn niet gepresentabel voor deeltjes in een fietsband. Ook is dit een tweedimentionele simulatie van een driedimentionale situatie. Daarom vinden we ook niet de 10 Bar die in een fietsband zit. 
+Dit komt doordat we telkens een 2D simulatie gebruiken, terwijl een band 3D is. Hierdoor komt er een hele andere druk uit, aangezien de druk wordt berekend met p = F / a en de a in een 2D simulatie de lengte is. Ook zitten er in deze simulatie veel minder deeltjes per oppervlak dan in een fietsband. Dit zorgt ook voor een hele andere uitkomst.
 ```
 
 
@@ -487,7 +511,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 ```
 
 ```{solution} ex-druktemp-8
-De formule berekent een soort gemiddelde van de druk van de vorige aantal tijdstappen. Met iedere nieuwe meting schuift dit gemiddelde op naar de nieuwe meting. Hierdoor dus het stukje voortschrijdend. Het exponentiele gedeelte komt van k die exponentieel bepaald hoeveel de oude metingen meetellen aan het nieuwe gemiddelde.
+We zien tussen de pieken door een exponentieel afnemende lijn. De formule die hoort bij een exponentieel voortschrijdend gemiddelde is $P_{gem} = (1-\alpha)*P_{botsingoud}+ \alpha *P_{botsingnieuw}$. In deze formule wordt de oude term telkens met dezelfde factor ($1-\alpha$) vermenigvuldigd, wat wiskundig gezien een exponentieel verband is. Daarnaast is neemt deze grafiek telkens het gewogen gemiddelde van de nieuwe waarden en de oude, waardoor de oudere waarden minder meetellen.
 ```
 
 
@@ -531,7 +555,7 @@ In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur v
 ```{exercise}
 :label: ex-druktemp9b
 
-Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke relatie er geldt tussen de constanten voor het macroscopische (thermodynamische) model en het microscopische (mechanische) model.
+Herleid dezelfde formule voor het driedimensionale geval. Laat zien welke relatie er geldt tussen de constanten voor het macroscopische (thermodynamische) model en het microscopische (mechanische) model.
 ```
 
 
@@ -541,6 +565,11 @@ Om het in 3-d te doen moet je een paar dingen aanpassen. l in de eerst gegeven f
 In deze formule kan je de formule voor de kinetische energie herkennen. Hierdoor kan je hem omschrijven naar PV = (2/3)*N*E_kin.
 Voor de ideale gaswet geld PV = N*k_b*T. Als je deze twee formules nu in elkaar subsitueert krijg je (2/3)*N*E_kin = N*k_b*T.
 Omgeschreven krijg je dan E_kin = (3/2)*K_b*T in drie dimenties. Dit is dezelfde formule die we aan het begin van de opdracht hadden gekregen om de temperatuur van het model te berekenen. 
+$$
+    \left< P \right> = \sum_{i=1}^N \frac{2m_iv_{x,i}}{l^2\Delta t} = \sum_{i=1}^{N} \frac{2mv_{x,i}}{l^2 (2l/v_{x,i})} = \frac{m}{l^3} \sum_{i=1}^{N} v_{x,i}^2 = \frac{mN}{V} \left< v_x^2\right> = \frac{mN}{V} \frac{\left< v^2\right>}{3}
+$$
+Vergelijken met ideale gaswet: $P=\frac{nRT}{V}=\frac{Nk_BT}{V}$, met $n=N/N_a$. Hieruit volgt dat $\frac{m\left< v^2\right>}{3}=k_BT=\frac{RT}{N_A}$. Uit deze vergelijking volgt het verband tussen de constanten: $R=k_B\cdot N_A$
+
 ```
 
 
