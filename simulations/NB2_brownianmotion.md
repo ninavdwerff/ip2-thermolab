@@ -30,7 +30,10 @@ Alhoewel het interessant is om steeds een animatie te maken van de beweging van 
 ```
 
 
-### De initiële condities
+### 
+
+
+De initiële condities
 
 In onze simulatie gaan we uit van een aantal aannames. Bij deze aannames wil je dat de simulatie een voorspellende waarde heeft voor een reëel systeem, maar ook dat de benodigde rekenkracht voor het uitvoeren van de simulatie op te brengen is. We kiezen daarom voor de volgende condities:
 
@@ -43,7 +46,6 @@ Hieronder geven we een aantal constanten voor onze code. Om de simulatie straks 
 
 ```{exercise} Lucht in een fietsband
 :label: ex-recap-1
-
 Als model gaan we uit van een deel van het volume van een fietsband die onder een druk van 10 bar staat. Laat zien dat het gemiddelde volume $V_{molecuul}$ ongeveer overeenkomt met een kubus met ribben van $1.6 \; \mathrm{nm}$ is. Het antwoord gebruik je zo direct in de code hieronder. 
 ```
 
@@ -98,12 +100,13 @@ Bekijk de waarde van `DT`. Hoe zorgt deze waaarde ervoor dat het onwaarschijnlij
 Onze simulatie modelleert dus een klein systeem zonder rekening te houden met de kracht tussen de luchtmoleculen. Je zult zien dat we toch al behoorlijk wat van de processor vragen om deze berekeningen te doen. Om een meer realistische modelsimulatie te maken is daarom een serieuze uitdaging, die veel wiskunde en programmeerervaring vraagt. Op dit ogenblik wordt dit bijvoorbeeld gevraagd bij een van de eerste opdrachten van het vak 'Computational Physics' van de master Applied Physics. 
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 40                         # Aantal deeltjes (geen eenheid)
-V_0 = 1                        # Startsnelheid van deeltjes (nm/s)
-RADIUS = 0.3                   # Straal van moleculen (nm)
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen (s)
-#Er worden geen botsingen gemist omdat dt veel kleiner is dan de tijd waarin een botsing plaats had kunnen vinden 
+BOX_SIZE_0 = 10                # m^3 Hoogte en lengte startvolume
+N = 40                         # Aantal deeltjes
+V_0 = 1                        # m/s Startsnelheid van deeltjes
+RADIUS = 0.3                   # m^2 Straal van moleculen
+DT = 0.1 * RADIUS / V_0         #s Tijdstap om geen botsing te missen. Door de radius te delen door de beginsnelheid wordt ervoor gezorgd dat geen enkel deeltje 
+    #binnen een tijdstap door een ander deeltje heen is gegaan aangezien v*dt < R de 0.1 wordt gebruikt als een veiligheidsmarge zodat een deeltje ook na een botsing waarin hij misschien 
+   # een grotere snelheid heeft gekregen dan v_0 nog steeds niet door andere deeltjes heen kan springen
 ```
 
 ### Particle class
@@ -195,7 +198,8 @@ Leg uit dat d.m.v. onderstaande code de deeltjes allemaal dezelfde snelheid hebb
 
 ```{solution} ex-recap-5
 Jouw antwoord hier...
-Vx en Vy zijn voor alle deetjes hetzelfde, aangezien deze onafhankelijk zijn van i of N. De positie is met random uniform uniform verdeeld over de box. 
+dit heeft te maken met de eigenschap van np.random.uniform. Dit maakt een array aan die bij de positie twee verschillende waardes geeft, een x locatie en een y locatie. Uniform zorgt ervoor dat iedere locatie een even grote kans heeft om gekozen te worden.
+Hoewel vx random is zorgt de keuze van vy ervoor dat de totale snelheidsvector altijd even groot is als V_0.
 ```
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
@@ -264,6 +268,15 @@ def take_time_step(particles):
 Zoals aangegeven, kunnen we een animatie maken van de positie en snelheid als functie van de tijd, maar we kunnen ook het eindresultaat tonen en interpreteren:
 
 ```python
+def create_particles(particles):
+    ''' Leegmaken en opnieuw aanmaken van deeltjes '''
+    particles.clear
+    for i in range(N):
+        vx = np.random.uniform(-V_0, V_0)
+        vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
 particles = []
 create_particles(particles)
 for i in range(100):
@@ -323,13 +336,14 @@ Voeg aan de simulatie een regel toe die voor elke tijdstap bepaalt wat de totale
 
 ```python tags=["NB2_ex7"]
 # plotten van kinetische energie als functie van tijd
-import numpy as np
-import matplotlib.pyplot as plt
 particles = []
 energy_tot = []
 create_particles(particles)
-for i in range(100):
+x = []
+for i in range(100):  
+    energy = []
     take_time_step(particles)
+    energy = [p.kin_energy for p in particles] 
     # voeg de som van de kinetische energie in deze stap toe aan energy_tot 
     ### YOUR CODE HERE ###
     kin_energy = 0
@@ -411,22 +425,56 @@ p0 = ParticleClass(m=m, v=[snelheid, 0.0], r=[-0.14, 0.0], R=R)
 p1 = ParticleClass(m=m, v=[-snelheid, 0.0], r=[0.14, 0.0], R=R)
 p2 = ParticleClass(m=m, v=[0.0, 0.0], r=[0.0, 0.0], R=R)
 
-testparticles = [p0, p1, p2]
+```{solution} ex-recap-9
 
-# Bewegen totdat ze een collision hebben
-while not (collide_detection(p0, p2) and collide_detection(p1, p2)):
-    for p in testparticles:
-        p.update_position()
+```
 
-print("Voor:")
-for p in testparticles:
-    print(f"  p{i}: r={p.r}, v={p.v}")
+```python
+def handle_collisions(particles):
+    ignore_list = []
+    for i, p1 in enumerate(particles):
+        if p1 in ignore_list:
+            continue
+        for j, p2 in enumerate(particles):
+            if p1 is p2:
+                continue                
+            if collide_detection(particles[i], particles[j]):
+                particle_collision(particles[i], particles[j])
+                ignore_list.append(p2)
 
-handle_collisions(testparticles)
 
-print("Na:")
-for p in testparticles:
-    print(f"  p{i}: r={p.r}, v={p.v}")
+particles = []
+for i in range(0,3):
+    if i == 0:
+        particles.append(ParticleClass(m=1.0, v=[-3, 3], r=[5,-5], R=RADIUS))
+    if i == 1:
+        particles.append(ParticleClass(m=1.0, v=[-3, -3], r=[5,5], R=RADIUS))
+    if i == 2:
+        particles.append(ParticleClass(m=1.0, v=[0, 0], r=[0,0], R=RADIUS))
+
+from matplotlib.animation import FuncAnimation
+from IPython.display import HTML
+
+fig, ax = plt.subplots()
+ax.set_xlabel('x')
+ax.set_ylabel('y')
+ax.set_xlim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
+ax.set_ylim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
+ax.set_aspect('equal')
+dot, = ax.plot([], [], 'ro', ms=13);
+
+def init():
+    dot.set_data([], [])
+    return dot,
+
+def update(frame):
+    take_time_step(particles)
+    dot.set_data([p.r[0] for p in particles], [p.r[1] for p in particles])
+    return dot,
+
+ani = FuncAnimation(fig, update, frames=200, init_func=init, blit=True, interval=50)
+HTML(ani.to_jshtml())
+
 ```
 
 ````{tip} Nog sneller
