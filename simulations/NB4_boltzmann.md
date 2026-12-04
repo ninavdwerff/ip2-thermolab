@@ -413,7 +413,7 @@ values, cov = curve_fit(maxwell2d, bin_centers, norm_counts)
 a_fit = values[0]
 T = m / (k * a_fit)
 print(f"Temperatuur T = {T:.4g}")
-
+print('dit komt grotendeels overeen met de gevonden T in notebook 3')
 ```
 
 ```{exercise}
