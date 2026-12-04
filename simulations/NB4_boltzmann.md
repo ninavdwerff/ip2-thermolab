@@ -58,6 +58,14 @@ class ParticleClass:
     def kin_energy(self):
         return 1/2 * self.m * np.dot(self.v, self.v)
     
+    @property
+    def kin_energy_y(self):
+        return 1/2 * self.m * self.v[1]**2
+
+    @property
+    def kin_energy_x(self):
+        return 1/2 * self.m * self.v[0]**2
+    
 def collide_detection(p1: ParticleClass, p2: ParticleClass) -> bool:
     """ Geeft TRUE als de deeltjes overlappen """
     return np.linalg.norm(p1.r - p2.r) < (p1.R + p2.R)
@@ -228,7 +236,7 @@ Om de snelheidsverdeling van de deeltjes te bepalen kan je gebruik maken van de 
 particles = []
 
 create_uniform_particles(particles)
-for i in range(num_steps):
+for i in range(timesteps):
     take_time_step(particles)
 
 speeds = [np.linalg.norm(p.v) for p in particles]
@@ -378,10 +386,14 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 
 ```python tags=["NB4_maxwell2d"]
 # Jouw antwoord
-
+k = 1.380649e-23
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
+m = 1
+plt.figure()
+plt.xlabel('Speed')
+plt.ylabel('Count')
 
 create_uniform_particles(particles)
 
@@ -393,7 +405,8 @@ for i in range(5000):
         tot_counts += partial_counts
 
 norm_counts = tot_counts / 20
-
+plt.stairs(norm_counts, bins, fill='True')
+plt.show()
 def maxwell2d(v,a):
     m=1.0
     kT=a

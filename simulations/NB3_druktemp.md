@@ -225,11 +225,10 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
     temp = 0.0 
-    for p in particles:
-        f=2
-        k=1.3806498e-23
-        temp += p.m*MV*np.sum(p.v**2)/(f*k)
-    return temp/len(particles)
+    energy = [p.kin_energy for p in particles]
+    kinenergy = np.mean(energy)
+    temp = kinenergy*1/(1.380649*1e-23)
+    return temp
 ```
 
 <!-- #region tags=[] -->
@@ -249,6 +248,7 @@ DT_sim = DT*RV
 times = np.linspace(1, 100, 100) * DT_sim
 
 create_particles(particles)
+x = []
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
@@ -367,13 +367,14 @@ Wat zou je als verklaring hiervoor geven?
 
 ```python tags=["NB3_plot_pres"]
 particles = []
+create_particles(particles)
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)*DT*RV
 
-create_particles(particles)
 for i in range(100):
     take_time_step(particles)
-    pressures[i]=pressure
+    pressures[i] = pressure
+    
 
 plt.figure()
 plt.xlabel('Time [$s$]')
@@ -382,8 +383,7 @@ plt.ylabel('Pressure [$Pa$]')
 plt.plot(times, pressures, '-r')
 
 plt.show()
-
-#Geen mooie vlakke vorm, want de druk verandert door elke botsing, waardoor er pieken ontstaan
+print("de grafiek heeft geen vlakke vorm want er s alleen druk als een deeltje de rand van de box raakt. soms is dat een deeltje, soms meerdere maar ook soms nul. Dit verschilt per tijdsstap en dus schommelt de grafiek ook per tijdsstap")
 ```
 
 <!-- #region tags=[] -->
@@ -461,7 +461,7 @@ Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd h
 
 ```python
 particles = []
-N_steps = 500 
+N_steps = 2000 
 pressures = np.zeros(N_steps, dtype=float)
 
 times = np.linspace(1, N_steps, N_steps)
@@ -481,6 +481,14 @@ plt.plot(times, pressures, '-r')
 
 plt.show()
 
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
+print(np.mean(pressures))
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)
@@ -534,11 +542,12 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 
 ```python
 ### YOUR CODE HERE ###
-print("Druk volgens de plot: %.5f"%np.mean(pressures))
-v2_mean = np.mean([np.sum(part.v**2) for part in particles])
-P = p.m *MV* N* v2_mean /(2*(BOX_SIZE_0*RV)**2)
-print("Druk volgens de theorie: %.5f"%P)
-print("Dezelfde orde van grootte, dus hiermee kan de code geverifieerd worden. ")
+particles = []
+create_particles(particles)
+kinenergy = [p.kin_energy/BOX_SIZE_0**2 for p in particles]
+pressure_calculated = np.sum(kinenergy)
+print(pressure_calculated)
+print("in het model komt mijn gemiddelde op ongeveer 0.26 uit. Dit is dus wel al in dezelfde oordegrootte")
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -552,6 +561,10 @@ Herleid dezelfde formule voor het driedimensionale geval. Laat zien welke relati
 
 ```{solution} ex-druktemp9b
 Geef hier de relatie tussen de constanten...
+Om het in 3-d te doen moet je een paar dingen aanpassen. l in de eerst gegeven formule veranderd in l^2 aangezien de deeltjes nu botsen op een oppervlak in plaats van een lijn. Daaruit komt A in 2-d wordt V in 3-d. Verder geld nog steeds dat de richting van de snelheid niet uitmaakt, maar nu moeten we wel meenemen dat er een z richting bestaat voor de snelheid. Daarom wordt wat eerst <v^2>/2 was nu <v^2>/3. 
+In deze formule kan je de formule voor de kinetische energie herkennen. Hierdoor kan je hem omschrijven naar PV = (2/3)*N*E_kin.
+Voor de ideale gaswet geld PV = N*k_b*T. Als je deze twee formules nu in elkaar subsitueert krijg je (2/3)*N*E_kin = N*k_b*T.
+Omgeschreven krijg je dan E_kin = (3/2)*K_b*T in drie dimenties. Dit is dezelfde formule die we aan het begin van de opdracht hadden gekregen om de temperatuur van het model te berekenen. 
 $$
     \left< P \right> = \sum_{i=1}^N \frac{2m_iv_{x,i}}{l^2\Delta t} = \sum_{i=1}^{N} \frac{2mv_{x,i}}{l^2 (2l/v_{x,i})} = \frac{m}{l^3} \sum_{i=1}^{N} v_{x,i}^2 = \frac{mN}{V} \left< v_x^2\right> = \frac{mN}{V} \frac{\left< v^2\right>}{3}
 $$
