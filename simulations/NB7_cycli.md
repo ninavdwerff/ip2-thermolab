@@ -34,6 +34,7 @@ DT = 0.1 * RADIUS / V_0      # Tijdstap in ps (kort om geen botsing te missen)
 V_PISTON_0 = -0.02 * V_0     # Startsnelheid van zuiger 
 # (negatief betekent zowel links als rechts naar binnen gericht)
 k_B = 1.38E-23               # constante van Boltzmann in J/K
+MV = 4.8e-26            # gewicht luchtmolecuul
 ```
 
 De klasse voor het gasmolecuul en de interacties:
@@ -88,7 +89,18 @@ Neem de functies die je in werkblad 5 hebt geprogrammeerd voor `left_right_colis
 
 
 ```python tags=["NB7_cell3"]
-def top_down_collision(particle: ParticleClass):
+def create_particles(particles):
+    """ Leegmaken en opnieuw aanmaken van deeltjes  in lijst """
+    global box_length, box_height
+    particles.clear()
+    for _ in range(N):
+        vx = np.random.uniform(-V_0, V_0)
+        vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+        x = np.random.uniform(-box_length/2 + RADIUS, box_length/2 - RADIUS)
+        y = np.random.uniform(-box_height/2 + RADIUS, box_height/2 - RADIUS)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=[x, y], R=RADIUS))
+
+def top_down_collision(particle: ParticleClass) -> None:
     """ verzorgen van botsingen met wand boven en onder, die als thermostaat kunnen werken """
     global box_height, set_temp, impulse_outward, heat
     if particle.r[1] > box_height/2 - particle.R:
@@ -96,25 +108,52 @@ def top_down_collision(particle: ParticleClass):
         kin_voor = particle.kin_energy
         particle.r[1] = box_height/2 - particle.R
         particle.v[1] *= -1
-        ### YOUR CODE HERE ###
+        factor = np.sqrt(set_temp/temperature([particle]))
+        particle.v[1] = factor*particle.v[1]
+        particle.v[0] = factor*particle.v[0] 
+        impulse_outward += abs(particle.m * (particle.v[1] - v_voor[1]))
+        heat += particle.kin_energy - kin_voor
     elif particle.r[1] < -box_height/2 + particle.R:
         v_voor = particle.v
         kin_voor = particle.kin_energy
         particle.r[1] = -box_height/2 + particle.R
         particle.v[1] *= -1
-        ### YOUR CODE HERE ###
+        factor = np.sqrt(set_temp/temperature([particle]))
+        particle.v[1] = factor*particle.v[1]
+        particle.v[0] = factor*particle.v[0] 
+        impulse_outward += abs(particle.m * (particle.v[1] - v_voor[1]))
+        heat += particle.kin_energy - kin_voor
         
 def left_right_collision(particle: ParticleClass):
     """ verzorgen van botsingen met wand links en rechts, die als zuiger kunnen bewegen """
     global box_length, v_piston, impulse_outward, work
     if particle.r[0] > box_length/2 - particle.R:
-        # kopieer de correcte code van de functie zoals je die in werkblad 5 hebt opgesteld
-        ### YOUR CODE HERE ###
+        # kopieer de correcte code van de functie zoals je die in het vorige werkblad hebt opgesteld
+        v1 = particle.v[0]
+        v2 = 2*v_piston - particle.v[0]
+        particle.v[0] = v2
+        particle.r[0] = box_length/2 - particle.R
+        dp = particle.m * (v1 - v2)
+        work += v_piston * dp
+        impulse_outward += abs(particle.momentum[0]) * 2
     elif particle.r[0] < -box_length/2 + particle.R:
-        # kopieer de correcte code van de functie zoals je die in werkblad 5 hebt opgesteld
-        ### YOUR CODE HERE ###
+        # kopieer de correcte code van de functie zoals je die in het vorige werkblad hebt opgesteld
+        v1 = particle.v[0]
+        v2 = 2*-v_piston - particle.v[0]
+        particle.v[0] = v2
+        particle.r[0] = -box_length/2 + particle.R
+        # bereken de waarde voor de positie van het deeltje, de snelheid van het deeltje en de verandering van de totale stoot (impulse_outward) voor de linker wand
+        dp = particle.m * (v2 - v1)
+        work += v_piston * dp
+        impulse_outward += abs(particle.momentum[0]) * 2
 
-    return temp
+def temperature(particles) -> float:
+    temp = 0.0 
+    for p in particles:
+        f=2
+        k=1.3806498e-23
+        temp += p.m*MV*np.sum(p.v**2)/(f*k)
+    return temp/len(particles)
         
 def handle_collisions(particles):
     """ alle onderlinge botsingen afhandelen voor deeltjes in lijst """
@@ -219,7 +258,12 @@ def top_collision(particle: ParticleClass):
         kin_voor = particle.kin_energy
         particle.r[1] = box_height/2 - particle.R
         particle.v[1] *= -1
-        ### YOUR CODE HERE ###
+        if hi_temp > 0:
+            factor = np.sqrt(hi_temp/temperature([particle]))
+            particle.v[1] = factor*particle.v[1]
+            particle.v[0] = factor*particle.v[0] 
+        impulse_outward += abs(particle.m * (particle.v[1] - v_voor[1]))
+        hi_heat += particle.kin_energy - kin_voor
 
 def down_collision(particle: ParticleClass):
     """ verzorgen van botsingen met wand onder, die als thermostaat naar een lage temperatuur werkt """
@@ -229,7 +273,12 @@ def down_collision(particle: ParticleClass):
         kin_voor = particle.kin_energy
         particle.r[1] = -box_height/2 + particle.R
         particle.v[1] *= -1
-        ### YOUR CODE HERE ###
+        if lo_temp > 0:
+            factor = np.sqrt(lo_temp/temperature([particle]))
+            particle.v[1] = factor*particle.v[1]
+            particle.v[0] = factor*particle.v[0] 
+        impulse_outward += abs(particle.m * (particle.v[1] - v_voor[1]))
+        lo_heat += particle.kin_energy - kin_voor
 
 # pas onderstaande functie niet aan
 def handle_walls(particles):
@@ -269,6 +318,7 @@ v_piston = V_PISTON_0
 create_particles(particles)       # resetten deeltjes 
 # zetten de thermostaat van de onderste wand op de starttemperatuur van het gas (negatief)
 lo_temp = -temperature(particles) 
+print(lo_temp)
 hi_temp = 2 * lo_temp
 
 
@@ -277,8 +327,6 @@ for i in range(N_steps):
     volumes[i] = box_length * box_height
     pressures[i] = pressure
     temperatures[i] = temperature(particles)
-    lo_heats[i] = lo_heat
-    hi_heats[i] = hi_heat
     works[i] = work
     if i%500==0:
         print('busy, step:', i)
@@ -319,7 +367,7 @@ Hint: Als je het aantal stappen wilt aanpassen moet je bovenstaande simulate nat
 ```
 
 ```python tags=["NB7_cell8"]
-N2_steps = 0 #kies je waarde voor het aantal tijdstappen
+N2_steps = 1500 #kies je waarde voor het aantal tijdstappen
 ### YOUR CODE HERE ###
 
 # we maken de arrays met de meetwaarden leeg voor de nieuwe simulatie 
@@ -328,11 +376,12 @@ pressures = np.zeros(N2_steps, dtype=float)
 temperatures = np.zeros(N2_steps, dtype=float)
 lo_heats = np.zeros(N2_steps, dtype=float)
 hi_heats = np.zeros(N2_steps, dtype=float)
-works = np.zeros(N2_steps, dtype=float)
 
 # en zetten de zuiger stil en de thermostaat van de bovenwand aan
 v_piston = 0
 hi_temp = abs(hi_temp)
+print(hi_temp)
+print(lo_temp)
 
 # we passen de waardes voor lo_heat, hi_heat, box_height, box_width, work, lo_heat en hi_heat niet aan.
 # we onthouden daarmee de geschiedenis van het vorige proces
@@ -344,19 +393,18 @@ for i in range(N2_steps):
     temperatures[i] = temperature(particles)
     lo_heats[i] = lo_heat
     hi_heats[i] = hi_heat
-    works[i] = work
     if i%500==0:
         print('busy, step:', i)
-        
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3))
-ax1.set_xlabel('Volume')
+ax1.set_xlabel('step')
 ax1.set_ylabel('Heat')
-ax2.set_xlabel('Volume')
+ax2.set_xlabel('step')
 ax2.set_ylabel('Temperature')
 fig.tight_layout
 
 ax1.plot(hi_heats, '-r')
 ax2.plot(temperatures, '-b')
+
 
 plt.subplots_adjust(wspace=0.3)   
 plt.show()
@@ -372,10 +420,54 @@ Zet de cyclus nu voort met decompressie. Maak gebruik van de code die we voor de
 ```
 
 ```python tags=["NB7_cell9"]
-N3_steps = 0
+N3_steps = int(BOX_SIZE_0 / (4 * abs(V_PISTON_0) * DT))
 # Hier jouw code
 
-### YOUR CODE HERE ###
+#ik maak de arrays leeg zodat ik er nieuwe waardes in kan zetten en ik zet de bovenwand uit.
+volumes = np.zeros(N_steps, dtype=float)
+pressures = np.zeros(N_steps, dtype=float)
+temperatures = np.zeros(N_steps, dtype=float)
+lo_heats = np.zeros(N_steps, dtype=float)
+works1 = np.zeros(N_steps, dtype=float)
+v_piston = -V_PISTON_0
+hi_temp = -hi_temp
+
+
+for i in range(N_steps):
+    take_time_step(particles)
+    volumes[i] = box_length * box_height
+    pressures[i] = pressure
+    temperatures[i] = temperature(particles)
+    lo_heats[i] = lo_heat
+    
+    works1[i] = work
+    if i%500==0:
+        print('busy, step:', i)
+
+
+fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(12, 3))
+ax4 = ax3.twinx()
+ax1.set_xlabel('Volume')
+ax1.set_ylabel('Work')
+ax2.set_xlabel('Volume')
+ax2.set_ylabel('Temperature')
+ax3.set_xlabel('step')
+ax3.set_ylabel('Temperature')
+ax4.set_ylabel('Volume')
+fig.tight_layout
+
+ax1.plot(volumes, works, '-r')
+ax2.plot(volumes, temperatures, '-b')
+ax3.plot(temperatures, '-g')
+ax4.plot(volumes, '-r')
+
+line1, = ax3.plot(temperatures, '-g', label='Temperature')
+line2, = ax4.plot(volumes, '-r', label='Volume')
+
+ax3.legend(handles=[line1, line2], loc='best')
+plt.subplots_adjust(wspace=0.3)   
+plt.show()
+works = works.append(works1)
 ```
 
 ### Warmteoverdracht vanuit het koude bad
@@ -389,7 +481,45 @@ Gebruik nu de code die we in de tweede fase van de cyclus gebruikt hebben en pas
 
 ```python tags=["NB7_cell10"]
 N4_steps = 0 #kies je waarde voor het aantal tijdstappen
+N2_steps = 5000 #kies je waarde voor het aantal tijdstappen
 ### YOUR CODE HERE ###
+
+# we maken de arrays met de meetwaarden leeg voor de nieuwe simulatie 
+volumes = np.zeros(N2_steps, dtype=float)
+pressures = np.zeros(N2_steps, dtype=float)
+temperatures = np.zeros(N2_steps, dtype=float)
+lo_heats = np.zeros(N2_steps, dtype=float)
+
+# en zetten de zuiger stil en de thermostaat van de bovenwand aan
+v_piston = 0
+lo_temp = abs(lo_temp)
+print(hi_temp)
+print(lo_temp)
+
+# we passen de waardes voor lo_heat, hi_heat, box_height, box_width, work, lo_heat en hi_heat niet aan.
+# we onthouden daarmee de geschiedenis van het vorige proces
+
+for i in range(N2_steps):
+    take_time_step(particles)
+    volumes[i] = box_length * box_height
+    pressures[i] = pressure
+    temperatures[i] = temperature(particles)
+    lo_heats[i] = lo_heat
+    if i%500==0:
+        print('busy, step:', i)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3))
+ax1.set_xlabel('step')
+ax1.set_ylabel('Heat')
+ax2.set_xlabel('step')
+ax2.set_ylabel('Temperature')
+fig.tight_layout
+
+ax1.plot(lo_heats, '-r')
+ax2.plot(temperatures, '-b')
+
+
+plt.subplots_adjust(wspace=0.3)   
+plt.show()
 ```
 
 ### Cyclus en efficiëntie
@@ -404,7 +534,7 @@ Bereken uit deze getallen de COP van de warmtepomp.
 ```python tags=["NB7_cell11"]
 COP = 0 # hier jouw berekening
 
-### YOUR CODE HERE ###
+COP = np.abs(lo_heats[-1]+hi_heats[-1])/ np.abs(works[-1])
 
 print(COP)
 ```
