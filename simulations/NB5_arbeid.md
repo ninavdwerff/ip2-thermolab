@@ -495,8 +495,6 @@ def left_right_collision(particle: ParticleClass):
         particle.v[0] = v2
         particle.r[0] = -box_length/2 + particle.R
         # bereken de waarde voor de positie van het deeltje, de snelheid van het deeltje en de verandering van de totale stoot (impulse_outward) voor de linker wand
-        delta_p = particle.m * (v1 - v2)
-        work += v_piston * delta_p
         dp = particle.m * (v2 - v1)
         work += v_piston * dp
         impulse_outward += abs(particle.momentum[0]) * 2
