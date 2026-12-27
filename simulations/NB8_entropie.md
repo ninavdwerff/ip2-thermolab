@@ -678,7 +678,7 @@ Bereken uit de theoretische, thermodynamische formules hoeveel entropie er vrijk
 ```{solution} ex-entropy-17
 Hier jouw antwoord...
 $\Delta S = C_V \ln\left(\frac{T_{\text{eind}}}{T_{\text{begin}}}\right) = N k_B \ln\left(\frac{T_{\text{eind}}}{T_{\text{begin}}}\right)$ waaruit komt 
-$\Delta S_{\text{totaal}} = N k_B \ln\left(\frac{1}{1 - x^2}\right) = -N k_B \ln(1 - x^2)$, invullen van 
+$\Delta S_{\text{totaal}} = N k_B \ln\left(\frac{1}{1 - x^2}\right) = -N k_B \ln(1 - x^2)$, invullen van x= 0.8 geeft: $\Delta S = -N k_B \ln(1 - 0.8^2) = -N k_B \ln(0.36) \approx 1.02\, N k_B$
 ```
 
 Willen we maximale arbeid halen in de stap van toestand 2 naar toestand 3, dan kunnen we dat doen met twee reversibele warmtepompen die de twee beheersvolumes koppelen aan een denkbeeldig bad. Entropie is een toestandsgrootheid, zodat de entropieproductie in dit proces net zo groot moet zijn als in onze zuiger van daarnet. Voor een reversibel proces zoals we met deze warmtepompen uitvoeren is er geen entropieproductie. Dan moet er dus gelden dat:

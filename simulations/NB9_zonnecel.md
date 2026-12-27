@@ -137,12 +137,21 @@ c = 2.998e8 # speed of light (m/s)
 k = 1.381e-23 # Boltzmann constant (J/K)
 T = 5800
 a = h * c / (k * T) # vereenvoudiging van de som
-
 # Functie
 
-def E_T(l0, N):
-    E = 0 
-### YOUR CODE HERE ###
+def E_T(dl, N):
+    constant = 2*np.pi*h*c**2 
+    r_som = 0
+    for i in range (2,N):
+        l_i = dl*i
+        exponent = a/l_i
+        r_som += dl/(l_i**5*(np.exp(exponent)-1))
+    print('E_T = ',constant * r_som)
+E_T(10e-9,300)
+E_T(3e-9,7000)
+print(5.670e-8*T**4)
+print('hoe groter je N maakt hoe dichter bij het bij de berekende waarde is')
+
 ```
 
 ## Bepaling optimale bandgap-energie van een fotovoltaïsche zonnecel
@@ -196,17 +205,34 @@ T = 5800
 a = h * c / (k * T) # vereenvoudiging van de som
 
 def E_T_2(l0,  Eg):
-### YOUR CODE HERE ###
+    constant = 2*np.pi*c*Eg 
+    r_som = 0
+    for i in range (2,int((h*c/(Eg*l0)))):
+        l_i = l0*i
+        exponent = a/l_i
+        r_som += l0/(l_i**4*(np.exp(exponent)-1))
+    return constant * r_som
 #Eg = 1.1eV
 Eg = 1.1*1.602*10**(-19)
 b_1 = E_T_2(10e-9, Eg)
-print(b_1)
+#print(b_1)
 ```
 
 ```python tags=["NB9_optimum"]
 E_g = 1.602E-19 * np.linspace(0.5, 2, 1000)
-E_g_T = np.array([])
+E_g_T = np.zeros(len(E_g))
+for i in range (len(E_g)):
+    E_g_T[i] = E_T_2(10e-9, E_g[i])
+plt.figure
+plt.xlabel('E_g (j)')
+plt.ylabel('E_g_T (W/m^2)')
+plt.plot(E_g, E_g_T)
+plt.show()
+idx_opt = np.argmax(E_g_T)
+optimum = E_g[idx_opt]
+print('Optimum bij', optimum/1.602E-19, 'eV')
+```
 
-# jouw code hier
-print('Optimum bij', optimum, 'eV')
+```python
+
 ```
