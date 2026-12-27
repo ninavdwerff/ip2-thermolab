@@ -40,6 +40,7 @@ DT = 0.1 * RADIUS / V_0      # Tijdstap in ps (kort om geen botsing te missen)
 V_PISTON_0 = -0.02 * V_0     # Startsnelheid van zuiger 
 # (negatief betekent zowel links als rechts naar binnen gericht)
 k_B = 1.38E-23               # constante van Boltzmann in J/K
+MV = 4.8e-26                 # gewicht luchtmolecuul
 ```
 
 En maken we daarnaast ook gebruik van een klasse die het gedrag van deeltjes omschrijft:
@@ -135,16 +136,55 @@ class ControlVolume:
             for j in range(i+1, num_particles):
                 if collide_detection(self.particles[i], self.particles[j]):
                     particle_collision(self.particles[i], self.particles[j])
+   
 
+            
     def piston_collision(self, particle: ParticleClass) -> None:
         """ verzorgen van botsingen met wand links en rechts, die als zuiger kunnen bewegen """
-        # plaats hier de code van `left_right_collision uit werkboek 5 en pas deze aan zodat deze werkt in de klasse
+        if particle.r[0] > self.length / 2 - particle.R:
+            v_oud = particle.v[0]
+            kin_voor = particle.kin_energy
+            v2 = 2 * self.v_piston - v_oud
+            particle.v[0] = v2
+            particle.r[0] = self.length / 2 - particle.R
+            self._impulse_out += abs(particle.m * (particle.v[0] - v_oud))
+            self._work -= (particle.kin_energy - kin_voor)
+
+        elif particle.r[0] < -self.length / 2 + particle.R:
+            v_oud = particle.v[0]
+            kin_voor = particle.kin_energy
+            v2 = 2 * -self.v_piston - v_oud
+            particle.v[0] = v2
+            particle.r[0] = -self.length / 2 + particle.R
+            self._impulse_out += abs(particle.m * (particle.v[0] - v_oud))
+            self._work -= (particle.kin_energy - kin_voor)
+
+
 
 
     def thermostat_collision(self, particle: ParticleClass) -> None:
         """ verzorgen van botsingen met wand boven en onder, die als thermostaat kunnen werken """
-        # plaats hier de code van `top_down_collision` uit werkboek 6 en pas deze aan zodat deze werkt in de klasse
-        ### YOUR CODE HERE ###
+        if particle.r[1] > self.height / 2 - particle.R:
+            v_voor = particle.v.copy()
+            kin_voor = particle.kin_energy
+            particle.r[1] = self.height / 2 - particle.R
+            particle.v[1] *= -1
+            # Gebruik de temperatuur van het hele volume in plaats van 1 deeltje
+            factor = np.sqrt(self.set_temp / self.temperature)
+            particle.v *= factor
+            self._impulse_out += abs(particle.m * (particle.v[1] - v_voor[1]))
+            self._heat += particle.kin_energy - kin_voor
+
+        elif particle.r[1] < -self.height / 2 + particle.R:
+            v_voor = particle.v.copy()
+            kin_voor = particle.kin_energy
+            particle.r[1] = -self.height / 2 + particle.R
+            particle.v[1] *= -1
+            factor = np.sqrt(self.set_temp / self.temperature)
+            particle.v *= factor
+            self._impulse_out += abs(particle.m * (particle.v[1] - v_voor[1]))
+            self._heat += particle.kin_energy - kin_voor
+
 
     def handle_walls(self) -> None:
         """ verzorgen van alle botsingen met wanden en aanpassen waarde voor druk """
@@ -164,8 +204,11 @@ class ControlVolume:
     @property
     def temperature(self) -> float:
         temp = 0.0
-        ### YOUR CODE HERE ###
-        return temp   
+        f = 2
+        for p in self.particles:
+            temp += p.m * MV * np.sum(p.v**2) / (f * k_B)
+        return temp / len(self.particles)
+        
 
     @property
     def area(self) -> float:
@@ -186,6 +229,7 @@ class ControlVolume:
     @property
     def pressure(self) -> float:
         return self._pressure
+    
 ```
 
 ## Herhaling oude test
@@ -265,7 +309,7 @@ Waarom is het (idealiter) toch een reversibel proces?
 ```
 
 ```{solution} ex-entropy-03
-### YOUR CODE HERE ###
+Er stroomt geen energie naar de omgeving weg, hierdoor blijft alle energie in het systeem en is het reversibel. Dit komt omdat alle energie die wegstroomd van het ene beheersvolume, naar het andere beheersvolume stroomt. 
 ```
 
 ```python tags=["NB8_5"]
@@ -279,8 +323,16 @@ volumes2 = np.zeros(num_data, dtype=float)
 pressures2 = np.zeros(num_data, dtype=float)
 temperatures2 = np.zeros(num_data, dtype=float)
 
-cv1 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, +V_PISTON_0, 0.5)
-cv2 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, -V_PISTON_0, 0.5)
+cv1 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, -V_PISTON_0, 0.5)
+cv2 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, +V_PISTON_0, 0.5)
+
+cv1 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, -V_PISTON_0, 0.5)
+cv2 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, +V_PISTON_0, 0.5)
+
+# Zet set_temp direct op de echte begintemperatuur vóór de loop
+average_temp = (cv1.temperature + cv2.temperature) / 2
+cv1.set_temp = average_temp
+cv2.set_temp = average_temp
 
 for i in range(num_data):
     cv1.take_time_step()
@@ -307,7 +359,7 @@ ax1.set_ylabel('Pressure')
 
 ax2.set_xlabel('Volume')
 ax2.set_ylabel('Temperature')
-fig.tight_layout
+fig.tight_layout()
 
 #druk als functie van volume
 ax1.plot(volumes1, pressures1, '-r', label='cv1')
@@ -329,7 +381,7 @@ Leg daarna ook uit waarom deze toename in temperatuur steeds sneller gaat voor g
 ```
 
 ```{solution} ex-entropy-04
-### YOUR CODE HERE ###
+het temperatuur verschil heeft een verbandt met  de verandering van druk. En de verandering van druk heeft een verband met het volume, waarin hoe kleiner het verschil tussen het beginvolume en de verandering in volume hoe sneller p stijgt. Dus als V0 en dV bijna even groot zijn stijgt p veel sneller dan als V0 en dV veel verschillen. Waardoor op zijn beurt T ook veel sneller stijgt.
 ```
 
 
@@ -380,7 +432,7 @@ In de bovenstaande afleiding is gebruik gemaakt van de relatie $dU=-\delta W$. W
 ```
 
 ```{solution} ex-entropy-06
-### YOUR CODE HERE ###
+Er is geen warmte uitwisseling met de omgeving waardoor je $dQ$ uit de oorspronkelijke formule $dU = \delta Q - \delta W$ mag halen
 ```
 
 ```{exercise} theorie
@@ -391,6 +443,13 @@ Los de differentiaalvergelijking op en plot deze theoretische voorspelling voor 
 
 ```python tags=["NB8_7"]
 ### YOUR CODE HERE ###
+def dif(x,T0):
+    return T0/np.sqrt(1-x**2)
+x = np.linspace(-0.99, 0.99, 100)
+y = dif(x,temperatures[0])
+plt.figure()
+plt.plot(x,y)
+plt.show()
 ```
 
 ```{exercise} theoretical_error
@@ -399,7 +458,7 @@ Zie je afwijkingen tussen de theorie en de simulatie? Bespreek deze en leg uit w
 ```
 
 ```{solution} ex-entropy-08
-### YOUR CODE HERE ###
+Een oorzaak hiervan is het alweer het beperkt aantal deeltjes. Ook dat het gas niet altijd perfect in evenwicht is zorgt ervoor dat onze simulatie anders verloopt dan het model. En het laatste en voornaamste verschil is dat de thermostaat alleen werkt voor de deeltjes die er tegenaan botsen, waardoor de temperatuur in de twee controle volumes niet altijd gelijk is, wat in het model wel zo is. 
 ```
 
 Om te verifiëren dat dit proces reversibel is moeten we het proces ook terug kunnen uitvoeren. 
@@ -410,9 +469,74 @@ Beweeg de zuiger terug en controleer de reversibiliteit van het proces
 ```
 
 ```python tags=["NB8_8"]
-# neem de vorige code tussen opgave 3 en 4 over en breidt deze uit. 
+# runnen van de simulatie
+num_data = round(abs(BOX_SIZE_0 * 0.4 / (DT * V_PISTON_0)))
 
-### YOUR CODE HERE ###
+volumes1 = np.zeros(2*num_data, dtype=float)
+pressures1 = np.zeros(2*num_data, dtype=float)
+temperatures1 = np.zeros(2*num_data, dtype=float)
+volumes2 = np.zeros(2*num_data, dtype=float)
+pressures2 = np.zeros(2*num_data, dtype=float)
+temperatures2 = np.zeros(2*num_data, dtype=float)
+
+cv1 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, -V_PISTON_0, 0.5)
+cv2 = ControlVolume(BOX_SIZE_0, BOX_SIZE_0, 50, +V_PISTON_0, 0.5)
+print(cv1.v_piston)
+for i in range(num_data):
+    cv1.take_time_step()
+    cv2.take_time_step()
+    
+    average_temp = (cv1.temperature + cv2.temperature) / 2
+    cv1.set_temp = average_temp
+    cv2.set_temp = average_temp
+    
+    volumes1[i] = cv1.area
+    pressures1[i] = cv1.pressure
+    temperatures1[i] = cv1.temperature
+    
+    volumes2[i] = cv2.area
+    pressures2[i] = cv2.pressure
+    temperatures2[i] = cv2.temperature
+cv1.v_piston = -1*cv1.v_piston
+cv2.v_piston = -1*cv2.v_piston
+print(cv1.v_piston)
+for i in range(num_data):
+    cv1.take_time_step()
+    cv2.take_time_step()
+    
+    average_temp = (cv1.temperature + cv2.temperature) / 2
+    cv1.set_temp = average_temp
+    cv2.set_temp = average_temp
+    
+    volumes1[i+num_data] = cv1.area
+    pressures1[i+num_data] = cv1.pressure
+    temperatures1[i+num_data] = cv1.temperature
+    
+    volumes2[i+num_data] = cv2.area
+    pressures2[i+num_data] = cv2.pressure
+    temperatures2[i+num_data] = cv2.temperature
+fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(12, 3))
+
+
+ax1.set_xlabel('Volume')
+ax1.set_ylabel('Pressure')
+
+ax2.set_xlabel('Volume')
+ax2.set_ylabel('Temperature')
+fig.tight_layout()
+
+#druk als functie van volume
+ax1.plot(volumes1[:num_data], pressures1[:num_data], '-r', label='cv1')
+ax1.plot(volumes2[:num_data], pressures2[:num_data], '-m',label='cv2')
+ax1.legend()
+ax3.plot(volumes1[num_data:], pressures1[num_data:], '-r', label='cv1')
+ax3.plot(volumes2[num_data:], pressures2[num_data:], '-m',label='cv2')
+#temperatuur als functie van volume
+ax2.plot(volumes1, temperatures1, '-b',label='cv1')
+ax2.plot(volumes2, temperatures2, '-g',label='cv2')
+ax2.legend()
+
+plt.show()
 ```
 
 ```{exercise} check reversibility
@@ -422,7 +546,8 @@ Je ziet dat het proces terug niet helemaal overeenkomt met dat op de heenweg. Be
 
 ```{solution} ex-entropy-10
 Hier jouw antwoord...
-### YOUR CODE HERE ###
+Tijdens het terugkomen het tweede deel van de simulatie wordt er negatieve arbeid verricht op het controlevomule dat heel klein is geworden en positieve arbeid op het controlevolume dat heel groot is geworden. Dit is precies tegenovergesteld van de heenweg. Maar omdat het gas niet wltijd in perfect thermisch evenwicht is wordt er minder negatieve arbeid verricht op de terugweg dan positieve arbeid op de heenweg waardoor er warmte achterblijft in het systeem. Om dit op te lossen kan je de zuiger langzamer laten bewegen. Wat een deel van het probleem oplost. Maar als je het helemaal wilt oplossen moet je de zuiger oneindig langzaam laten bewegen. 
+
 ```
 
 
@@ -437,7 +562,7 @@ Welke eindtemperatuur verwacht je na dit adiabatische proces voor de twee volume
 ```
 
 ```{solution} ex-entropy-11
-### YOUR CODE HERE ###
+Het volume dat kleiner wordt zal weer omgekeerd evenredig met het volume toenemen in temperatuur, maar dit keer zal het volume at groter wordt afnemen in warmte. $$T_1 = \frac{T_0}{1 - x} = \frac{T_0}{0.2} = 5\,T_0$$ en $$T_2 = \frac{T_0}{1 + x} = \frac{T_0}{1.8} = \frac{5}{9}\,T_0 \approx 0.56\,T_0$$
 ```
 
 Na de adiabatische verplaatsing moeten de twee volumes alsnog in thermisch evenwicht gebracht worden. Dat doen we met de code hieronder. 
@@ -448,7 +573,7 @@ Wat is de theoretische eindtemperatuur $T_{\text{eq}}$ als we deze twee volumes 
 ```
 
 ```{solution} ex-entropy-13
-### YOUR CODE HERE ###
+weer een warmere temperatuur dan de begintemperatuur aangezien het kleine volume sneller warm werd dan het grote afkoelde. $$T_{\text{eq}} = \frac{T_1 + T_2}{2}$$ dus $$T_{\text{eq}} = \frac{5\,T_0 + \frac{5}{9}\,T_0}{2} = \frac{T_0}{1 - 0.8^2} = \frac{T_0}{0.36} \approx 2.78\,T_0$$
 ```
 
 ```python tags=["NB8_10"]
@@ -492,7 +617,7 @@ Omschrijf dat proces en leg uit waarom je hierbij toch hetzelfde antwoord verwac
 ```
 
 ```{solution} ex-entropy-14
-### YOUR CODE HERE ###
+De begintemperatuur wordt ingesteld en daarna wordt er gewacht totdat de twee temperaturen voor 99% overeenkomen met deze temperatuur. Zonder dat de temperatuur van de thermostaat Wordt bepaalt door de gemeenschappelijke temperatuur van de twee volumes. Dit zou moeten kloppen omdat theoretisch zou het gemiddelde van de twee volumes ook met elkaar overeen moeten komen. 
 ```
 
 ```{exercise} responstijd
@@ -503,7 +628,7 @@ Hint: stel je hiervoor de stuiterende gasmoleculen voor.
 ```
 
 ```{solution} ex-entropy-15
-### YOUR CODE HERE ###
+De moleculen met een hogere temperatuur bewegen sneller waardoor ze ook vaker tegen elkaar aanstoten en dus ook vaker tegen de thermostaat aankomen. Hierdoor verliezen ze sneller temperatuur dan dat het koudere volume, waarin de moleculen langzamer bewegen, warmte opneemt.
 ```
 
 
@@ -534,7 +659,13 @@ Hint: kies je systeem voor elk proces zo dat er geen warmtecontact is naar de om
 ```
 
 ```{solution} ex-entropy-16
-### YOUR CODE HERE ###
+voor proces 1:
+W = U en  $U= U_3 - U_0 = 2 N k_B T_0 \left(\frac{1}{1 - x^2} - 1\right)$
+bij proces 2: $U  = U_3 - U_0 = 2 N k_B T_0 \left(\frac{1}{1 - x^2} - 1\right)$
+verschil is dus $ 2 N k_B T_0 \left(\frac{1}{1 - x^2} - \frac{1}{\sqrt{1 - x^2}}\right)$
+met invullen van x = 0.8 krijg je 
+$W_{1} = 2 N k_B T_0 \left(\frac{1}{0.6} - 1\right) \approx 1.33\, N k_B T_0$
+ en $W_{2} = 2 N k_B T_0 \left(\frac{1}{0.36} - 1\right) \approx 3.56\, N k_B T_0$Verschil: $\Delta W \approx 2.22\, N k_B T_0$
 ```
 
 Een reversibele route is dan het 'goedkoopste' proces om in een toestand te komen. Voor het experiment zou het perfect uitgevoerde isotherme proces reversibel zijn en daarom de laagste temperatuur opleveren bij $x=-0.8$.
@@ -546,7 +677,8 @@ Bereken uit de theoretische, thermodynamische formules hoeveel entropie er vrijk
 
 ```{solution} ex-entropy-17
 Hier jouw antwoord...
-### YOUR CODE HERE ###
+$\Delta S = C_V \ln\left(\frac{T_{\text{eind}}}{T_{\text{begin}}}\right) = N k_B \ln\left(\frac{T_{\text{eind}}}{T_{\text{begin}}}\right)$ waaruit komt 
+$\Delta S_{\text{totaal}} = N k_B \ln\left(\frac{1}{1 - x^2}\right) = -N k_B \ln(1 - x^2)$, invullen van 
 ```
 
 Willen we maximale arbeid halen in de stap van toestand 2 naar toestand 3, dan kunnen we dat doen met twee reversibele warmtepompen die de twee beheersvolumes koppelen aan een denkbeeldig bad. Entropie is een toestandsgrootheid, zodat de entropieproductie in dit proces net zo groot moet zijn als in onze zuiger van daarnet. Voor een reversibel proces zoals we met deze warmtepompen uitvoeren is er geen entropieproductie. Dan moet er dus gelden dat:
